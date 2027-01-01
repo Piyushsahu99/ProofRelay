@@ -1,0 +1,16 @@
+const P=require("./core.js"),assert=require("node:assert/strict"),{test}=require("node:test");
+test("demo classifications",()=>assert.deepEqual(P.summarize(P.demo()),{contested:1,"synthetic-only":1,unsubstantiated:1}));
+test("round-trip",()=>assert.deepEqual(P.validate(JSON.parse(JSON.stringify(P.demo()))),P.validate(P.demo())));
+test("bad schema",()=>assert.throws(()=>P.validate({schema:2,sources:[],claims:[]})));
+test("duplicate sources",()=>{const d=P.demo();d.sources.push(d.sources[0]);assert.throws(()=>P.validate(d))});
+test("duplicate claims",()=>{const d=P.demo();d.claims.push(d.claims[0]);assert.throws(()=>P.validate(d))});
+test("unknown evidence",()=>{const d=P.demo();d.claims[0].links[0].sourceId="no";assert.throws(()=>P.validate(d))});
+test("duplicate evidence link",()=>{const d=P.demo();d.claims[0].links.push(d.claims[0].links[0]);assert.throws(()=>P.validate(d))});
+test("invalid relation",()=>{const d=P.demo();d.claims[0].links[0].relation="guarantees";assert.throws(()=>P.validate(d))});
+test("reject unsafe URL",()=>{const d=P.demo();d.sources[0].url="javascript:alert(1)";assert.throws(()=>P.validate(d))});
+test("reject credentials URL",()=>assert.equal(P.safeUrl("https://secret:password@example.com"),""));
+test("no real source URL",()=>{const d=P.demo();d.sources[2].synthetic=false;assert.equal(P.status(d.claims[1],d.sources),"needs-source-link")});
+test("real URL only evidence-linked not verified",()=>{const d=P.demo();d.sources[2].synthetic=false;d.sources[2].url="https://example.org/";assert.equal(P.status(d.claims[1],d.sources),"evidence-linked")});
+test("opposition without support",()=>{const d=P.demo();d.claims[0].links.shift();assert.equal(P.status(d.claims[0],d.sources),"contradicted")});
+test("context is not supporting evidence",()=>{const d=P.demo();d.claims[1].links[0].relation="context";assert.equal(P.status(d.claims[1],d.sources),"unsubstantiated")});
+test("export includes contradiction, synthetic and next action",()=>{const s=P.exportMarkdown(P.demo());for(const token of ["contested","[synthetic]","Next action","CONTRADICTS","not automated truth ratings"])assert(s.includes(token))});
